@@ -1,0 +1,12 @@
+# 3-in-1 Heltec V4, v3 (for boards coming from stock Meshtastic): Meshtastic's LittleFS ("spiffs")
+# stays exactly where stock Meshtastic keeps it (0xC90000, 0x360000), so node identity/config survive.
+# MeshCore gets a fresh 2.5 MB filesystem at 0xA10000.
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x5000,
+otadata,    data, ota,      0xe000,   0x2000,
+factory,    app,  factory,  0x10000,  0x200000,
+meshtastic, app,  ota_0,    0x210000, 0x500000,
+meshcore,   app,  ota_1,    0x710000, 0x300000,
+mcfs,       data, spiffs,   0xA10000, 0x280000,
+spiffs,     data, spiffs,   0xC90000, 0x360000,
+coredump,   data, coredump, 0xFF0000, 0x10000,

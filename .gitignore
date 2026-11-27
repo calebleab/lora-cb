@@ -1,0 +1,20 @@
+# Build output
+firmware/.pio/
+.pio/
+__pycache__/
+*.pyc
+
+# Never commit signing keys, local machine settings or flash backups
+*.jks
+*.keystore
+key.properties
+local.properties
+*backup*.bin
+*-full-16MB.bin
+
+# Editor / OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

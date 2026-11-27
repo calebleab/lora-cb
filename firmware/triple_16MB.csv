@@ -1,0 +1,10 @@
+# 3-in-1 Heltec V4: LoRa CB (factory = launcher) + Meshtastic + MeshCore, each with its own filesystem.
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x5000,
+otadata,    data, ota,      0xe000,   0x2000,
+factory,    app,  factory,  0x10000,  0x200000,
+meshtastic, app,  ota_0,    0x210000, 0x500000,
+meshcore,   app,  ota_1,    0x710000, 0x300000,
+spiffs,     data, spiffs,   0xA10000, 0x300000,
+mcfs,       data, spiffs,   0xD10000, 0x2E0000,
+coredump,   data, coredump, 0xFF0000, 0x10000,

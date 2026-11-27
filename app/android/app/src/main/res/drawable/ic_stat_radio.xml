@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: walkie-talkie with antenna and a speaker grille. White on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- antenna -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8,1h2v6h-2z" />
+    <!-- body with speaker slots and a screen cut out (evenOdd) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,6h10a2,2 0,0 1,2 2v13a2,2 0,0 1,-2 2h-10a2,2 0,0 1,-2 -2v-13a2,2 0,0 1,2 -2z
+            M8,9h8v4h-8z
+            M8,15h8v1.2h-8z
+            M8,17.4h8v1.2h-8z
+            M8,19.8h8v1.2h-8z" />
+</vector>

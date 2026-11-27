@@ -1,0 +1,142 @@
+From 2884ed1fe167b5bbab3916d689ff2800fcee9064 Mon Sep 17 00:00:00 2001
+From: LoRa CB <6134001+calebleab@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 17:32:06 -0500
+Subject: [PATCH] 3-in-1 Heltec V4: hold PRG 8 s to return to LoRa CB; own
+ 'mcfs' filesystem
+
+---
+ examples/companion_radio/FirmwareSwitch.h | 58 +++++++++++++++++++++++
+ examples/companion_radio/main.cpp         |  8 ++++
+ triple_16MB.csv                           | 10 ++++
+ variants/heltec_v4/platformio.ini         |  9 ++++
+ 4 files changed, 85 insertions(+)
+ create mode 100644 examples/companion_radio/FirmwareSwitch.h
+ create mode 100644 triple_16MB.csv
+
+diff --git a/examples/companion_radio/FirmwareSwitch.h b/examples/companion_radio/FirmwareSwitch.h
+new file mode 100644
+index 00000000..5bb97dfc
+--- /dev/null
++++ b/examples/companion_radio/FirmwareSwitch.h
+@@ -0,0 +1,58 @@
++#pragma once
++// 3-in-1 Heltec V4 (LoRa CB / Meshtastic / MeshCore).
++// Hold the PRG button (GPIO0) for 8 seconds to reboot into the LoRa CB launcher,
++// which lives in the "factory" app partition. Header-only so it can be dropped into
++// both the Meshtastic and MeshCore source trees unchanged.
++
++#include <driver/gpio.h>
++#include <esp_ota_ops.h>
++#include <esp_partition.h>
++#include <esp_system.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/task.h>
++
++namespace fwswitch {
++
++static constexpr gpio_num_t BUTTON_GPIO = GPIO_NUM_0;
++static constexpr uint32_t HOLD_MS = 8000;
++static constexpr uint32_t POLL_MS = 100;
++static constexpr uint32_t BOOT_HOLDOFF_MS = 10000; // ignore a button held from power-up
++static constexpr gpio_num_t LED_GPIO = GPIO_NUM_35; // white LED on the Heltec V4
++
++inline bool returnToLauncher() {
++  const esp_partition_t *factory =
++      esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr);
++  if (factory == nullptr) return false;
++  if (esp_ota_set_boot_partition(factory) != ESP_OK) return false;
++  esp_restart();
++  return true; // not reached
++}
++
++inline void watcherTask(void *) {
++  uint32_t heldMs = 0;
++  for (;;) {
++    vTaskDelay(pdMS_TO_TICKS(POLL_MS));
++    bool uptimeOk = xTaskGetTickCount() * portTICK_PERIOD_MS > BOOT_HOLDOFF_MS;
++    heldMs = (gpio_get_level(BUTTON_GPIO) == 0 && uptimeOk) ? heldMs + POLL_MS : 0;
++
++    // Fast blink during the last 3 seconds so the user knows the switch is coming.
++    if (heldMs >= HOLD_MS - 3000) gpio_set_level(LED_GPIO, (heldMs / 200) % 2);
++
++    if (heldMs >= HOLD_MS) {
++      gpio_set_level(LED_GPIO, 0);
++      if (!returnToLauncher()) heldMs = 0; // no launcher installed: keep running
++    }
++  }
++}
++
++// Call once from setup(). Safe if the button pin is also used by the host firmware.
++inline void startWatcher() {
++  static bool started = false;
++  if (started) return;
++  started = true;
++  if (esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr) == nullptr)
++    return; // not a 3-in-1 board
++  xTaskCreate(watcherTask, "fwswitch", 2560, nullptr, 1, nullptr);
++}
++
++}  // namespace fwswitch
+diff --git a/examples/companion_radio/main.cpp b/examples/companion_radio/main.cpp
+index 839d4958..485a460b 100644
+--- a/examples/companion_radio/main.cpp
++++ b/examples/companion_radio/main.cpp
+@@ -1,6 +1,9 @@
+ #include <Arduino.h>   // needed for PlatformIO
+ #include <Mesh.h>
+ #include "MyMesh.h"
++#ifdef LORACB_TRIPLE
++  #include "FirmwareSwitch.h"  // 3-in-1 Heltec V4: hold PRG 8 s -> LoRa CB launcher
++#endif
+ 
+ // Believe it or not, this std C function is busted on some platforms!
+ static uint32_t _atoi(const char* sp) {
+@@ -178,7 +181,12 @@ void setup() {
+   store.begin();
+   the_mesh.begin();
+ #elif defined(ESP32)
++  #ifdef LORACB_TRIPLE
++  SPIFFS.begin(true, "/spiffs", 10, "mcfs");  // own partition; Meshtastic owns "spiffs"
++  fwswitch::startWatcher();
++  #else
+   SPIFFS.begin(true);
++  #endif
+   store.begin();
+   the_mesh.begin();
+ #else
+diff --git a/triple_16MB.csv b/triple_16MB.csv
+new file mode 100644
+index 00000000..44c8a4b3
+--- /dev/null
++++ b/triple_16MB.csv
+@@ -0,0 +1,10 @@
++# 3-in-1 Heltec V4: LoRa CB (factory = launcher) + Meshtastic + MeshCore, each with its own filesystem.
++# Name,     Type, SubType,  Offset,   Size,     Flags
++nvs,        data, nvs,      0x9000,   0x5000,
++otadata,    data, ota,      0xe000,   0x2000,
++factory,    app,  factory,  0x10000,  0x200000,
++meshtastic, app,  ota_0,    0x210000, 0x500000,
++meshcore,   app,  ota_1,    0x710000, 0x300000,
++spiffs,     data, spiffs,   0xA10000, 0x300000,
++mcfs,       data, spiffs,   0xD10000, 0x2E0000,
++coredump,   data, coredump, 0xFF0000, 0x10000,
+diff --git a/variants/heltec_v4/platformio.ini b/variants/heltec_v4/platformio.ini
+index 76e8e714..32127570 100644
+--- a/variants/heltec_v4/platformio.ini
++++ b/variants/heltec_v4/platformio.ini
+@@ -447,3 +447,12 @@ build_flags =
+   -DARDUINO_USB_MODE=1
+ build_src_filter = ${Heltec_lora32_v4.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; 3-in-1 board (LoRa CB launcher + Meshtastic + MeshCore). Flash firmware.bin to 0x710000 only.
++; Hold PRG 8 s to return to the LoRa CB launcher.
++[env:heltec_v4_companion_radio_ble_triple]
++extends = env:heltec_v4_companion_radio_ble
++board_build.partitions = triple_16MB.csv
++build_flags =
++  ${env:heltec_v4_companion_radio_ble.build_flags}
++  -D LORACB_TRIPLE
+-- 
+2.56.0.windows.4
+
