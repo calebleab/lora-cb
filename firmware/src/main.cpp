@@ -10,6 +10,7 @@
 #include "display.h"
 #include "host_link.h"
 #include "launcher.h"
+#include "local_audio.h"
 #include "protocol.h"
 #include "radio.h"
 #include "settings.h"
@@ -82,7 +83,11 @@ void setup() {
   if (!voice::begin(nodeId)) {
     radioOk = false;
     display::showError("Codec2 failed", "");
+    return;
   }
+  // Speaker + mic + PTT button, if enabled in settings. After the codecs so they get RAM first;
+  // if this fails the radio still works with the phone/PC and status reports it as not running.
+  localaudio::begin();
 }
 
 void loop() {

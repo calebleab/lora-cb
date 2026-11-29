@@ -18,6 +18,7 @@ portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 Settings current = {DEFAULT_CHANNEL, DEFAULT_PRESET, DEFAULT_TX_POWER, false, 0};
 ChannelKey currentKey = {false, {0}, 0};
 RadioName currentName = {{0}, 0};
+LocalAudio currentAudio = {false, DEFAULT_VOLUME};
 
 RadioName sanitizeName(const uint8_t *bytes, size_t len) {
   RadioName out = {{0}, 0};
@@ -63,11 +64,33 @@ void begin() {
   char stored[RADIO_NAME_MAX + 1] = {0};
   size_t storedLen = prefs.getString("name", stored, sizeof(stored));
   RadioName name = sanitizeName((const uint8_t *)stored, storedLen ? strnlen(stored, RADIO_NAME_MAX) : 0);
+  LocalAudio audio = {prefs.getBool("laud", false), prefs.getUChar("vol", DEFAULT_VOLUME)};
+  if (audio.volume > 100) audio.volume = DEFAULT_VOLUME;
   portENTER_CRITICAL(&lock);
   current = clamp(loaded);
   currentKey = key;
   currentName = name;
+  currentAudio = audio;
   portEXIT_CRITICAL(&lock);
+}
+
+LocalAudio getLocalAudio() {
+  portENTER_CRITICAL(&lock);
+  LocalAudio copy = currentAudio;
+  portEXIT_CRITICAL(&lock);
+  return copy;
+}
+
+bool setLocalAudio(bool enabled, uint8_t volume) {
+  if (volume > 100) volume = 100;
+  LocalAudio prev = getLocalAudio();
+  portENTER_CRITICAL(&lock);
+  currentAudio = {enabled, volume};
+  portEXIT_CRITICAL(&lock);
+  if (prev.enabled != enabled) prefs.putBool("laud", enabled);
+  if (prev.volume != volume) prefs.putUChar("vol", volume);
+  rev++;
+  return prev.enabled != enabled;
 }
 
 RadioName getName() {

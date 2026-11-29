@@ -4,7 +4,8 @@
 // ---------------------------------------------------------------------------
 // Firmware identity
 // ---------------------------------------------------------------------------
-static constexpr uint8_t FW_VERSION = 3; // 2: Codec2 3200, sub-channels, AES coded channels; 3: radio names
+// 2: Codec2 3200, sub-channels, AES coded channels; 3: radio names; 4: speaker + mic on the board
+static constexpr uint8_t FW_VERSION = 4;
 static constexpr const char *BLE_NAME_PREFIX = "LoRaCB-";
 
 // BLE service (custom UUIDs so it never collides with Meshtastic/MeshCore NUS)
@@ -35,6 +36,14 @@ static constexpr int PIN_OLED_SDA = 17;
 static constexpr int PIN_OLED_SCL = 18;
 static constexpr int PIN_OLED_RST = 21;
 static constexpr int PIN_BUTTON = 0;    // PRG button, LOW when pressed
+
+// Optional speaker + mic for standalone use (free on every V4 revision; see README wiring table).
+// INMP441 mic and MAX98357A amp share the I2S clock lines.
+static constexpr int PIN_I2S_BCLK = 47; // J2-13 -> INMP441 SCK + MAX98357A BCLK
+static constexpr int PIN_I2S_WS = 48;   // J2-14 -> INMP441 WS + MAX98357A LRC
+static constexpr int PIN_MIC_SD = 33;   // J2-12 <- INMP441 SD (L/R tied to GND = left slot)
+static constexpr int PIN_AMP_DIN = 6;   // J3-17 -> MAX98357A DIN
+static constexpr int PIN_PTT = 4;       // J3-15 -> push-to-talk button to GND (internal pull-up)
 
 static constexpr int PIN_BATT_ADC = 1;
 static constexpr int PIN_BATT_CTRL = 37; // HIGH = divider connected
@@ -90,5 +99,6 @@ static constexpr uint8_t SUBCHANNEL_MAX = 99;       // 0 = open (hear every sub-
 static constexpr size_t KEY_LEN = 32;               // AES-256
 static constexpr size_t RADIO_NAME_MAX = 16;              // radio name ("handle") bytes, sent over the air
 static constexpr size_t STATUS_MAX = 48;            // STATUS payload buffer size
+static constexpr uint8_t DEFAULT_VOLUME = 70;       // board speaker volume, percent
 static constexpr uint32_t RX_END_TIMEOUT_MS = 1500; // no packet for this long = transmission over
 static constexpr size_t HOST_AUDIO_CHUNK = 160;    // 20 ms of mu-law per frame sent to the host

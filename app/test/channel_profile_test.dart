@@ -98,6 +98,21 @@ void main() {
     expect(RxPacketInfo.parse(Uint8List.fromList([0xCD, 0xAB, 0xA6, 0xFF, 0, 0]))!.senderLabel, 'ABCD');
   });
 
+  test('status reports board speaker/mic state and volume after the name', () {
+    final base = [4, 0x34, 0x12, 10, 1, 8, 0, 0x2C, 0xF3, 0x0D, 0, 0x1C, 0x10, 0, 20, 3, 3, 0, 0, 0, 0, 41];
+    final on = BoardStatus.parse(Uint8List.fromList([...base, 4, ...'Alex'.codeUnits, 0x03, 55]))!;
+    expect(on.supportsLocalAudio, isTrue);
+    expect(on.localAudioEnabled, isTrue);
+    expect(on.localAudioRunning, isTrue);
+    expect(on.volume, 55);
+    final wantedNotRunning = BoardStatus.parse(Uint8List.fromList([...base, 0, 0x01, 70]))!;
+    expect(wantedNotRunning.localAudioEnabled, isTrue);
+    expect(wantedNotRunning.localAudioRunning, isFalse);
+    final older = BoardStatus.parse(Uint8List.fromList([3, ...base.sublist(1), 0]))!;
+    expect(older.supportsLocalAudio, isFalse);
+    expect(older.localAudioEnabled, isFalse);
+  });
+
   test('radio names are cleaned to printable ASCII, max 16', () {
     expect(cleanRadioName('  Alex  '), 'Alex');
     expect(cleanRadioName('Café 🚚'), 'Caf');

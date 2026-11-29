@@ -22,6 +22,7 @@ enum MsgType : uint8_t {
   HOST_SWITCH_FIRMWARE = 0x06, // u8: 1 = Meshtastic, 2 = MeshCore
   HOST_SET_KEY = 0x07,         // 32-byte AES-256 key, or empty to make the channel open
   HOST_SET_NAME = 0x08,        // radio name, ASCII, up to 16 bytes (empty = use the ID)
+  HOST_SET_LOCAL_AUDIO = 0x09, // enabled u8, volume u8 (0-100). Changing `enabled` restarts the board.
 
   // board -> host
   BOARD_AUDIO = 0x81,     // mu-law 8 kHz samples

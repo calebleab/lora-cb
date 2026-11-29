@@ -52,6 +52,9 @@ class BoardStatus {
   final int keyHash; // board's key fingerprint (0 when open)
   final int codec; // 0 = 3200 bps, 1 = 2400, 2 = 1600
   final String radioName; // empty = not set (the app shows the 4-hex-digit ID)
+  final bool localAudioEnabled; // speaker + mic on the board turned on in settings
+  final bool localAudioRunning; // ...and actually running (false = not enough memory / not set up)
+  final int volume; // board speaker volume, 0-100
 
   const BoardStatus({
     required this.firmware,
@@ -71,7 +74,13 @@ class BoardStatus {
     this.keyHash = 0,
     this.codec = 2,
     this.radioName = '',
+    this.localAudioEnabled = false,
+    this.localAudioRunning = false,
+    this.volume = 70,
   });
+
+  /// Speaker + mic + PTT button wired to the board need firmware v4+.
+  bool get supportsLocalAudio => firmware >= 4;
 
   /// What other people see when this radio talks.
   String get displayName => radioName.isEmpty ? nodeLabel : radioName;
@@ -117,7 +126,17 @@ class BoardStatus {
       keyHash: p.length > 19 ? p[19] : 0,
       codec: p.length > 20 ? p[20] : 2,
       radioName: _lengthPrefixedAscii(p, 22),
+      localAudioEnabled: _byteAfterName(p, 0) & 0x01 != 0,
+      localAudioRunning: _byteAfterName(p, 0) & 0x02 != 0,
+      volume: p.length > 22 && p.length > 24 + p[22] ? p[24 + p[22]] : 70,
     );
+  }
+
+  /// Bytes that follow the variable-length name at offset 22 (0 if absent).
+  static int _byteAfterName(Uint8List p, int index) {
+    if (p.length <= 22) return 0;
+    final at = 23 + p[22] + index;
+    return at < p.length ? p[at] : 0;
   }
 
   String get frequencyLabel => '${(freqKhz / 1000).toStringAsFixed(1)} MHz';

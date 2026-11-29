@@ -36,6 +36,15 @@ RadioName getName();
 // Keeps printable ASCII only (others become '?'), trims spaces, truncates to RADIO_NAME_MAX.
 RadioName setName(const uint8_t *bytes, size_t len);
 
+// Speaker + mic wired to the board (standalone walkie-talkie). Off by default: it costs RAM.
+struct LocalAudio {
+  bool enabled;   // applied at boot (the board restarts when this changes)
+  uint8_t volume; // 0..100 %, live
+};
+LocalAudio getLocalAudio();
+// Returns true if `enabled` changed (caller restarts the board to apply it).
+bool setLocalAudio(bool enabled, uint8_t volume);
+
 ChannelKey getKey();
 // len 0 clears the key (open channel); len KEY_LEN sets it. Other lengths are rejected.
 bool setKey(const uint8_t *key, size_t len);

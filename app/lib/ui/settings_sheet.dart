@@ -57,6 +57,32 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 const Divider(),
               ],
+              if (s.supportsLocalAudio) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.speaker_phone),
+                  title: const Text('Speaker & mic on this radio'),
+                  subtitle: Text(!s.localAudioEnabled
+                      ? 'For a speaker, mic and talk button wired to the radio (works without a phone)'
+                      : s.localAudioRunning
+                          ? 'On — hold the radio\'s talk button to speak'
+                          : 'Turned on but not running — the radio may be short on memory'),
+                  value: s.localAudioEnabled,
+                  onChanged: (v) => _confirmLocalAudio(context, v),
+                ),
+                if (s.localAudioEnabled && s.localAudioRunning)
+                  Row(children: [
+                    const Icon(Icons.volume_down),
+                    Expanded(
+                      child: _VolumeSlider(
+                        initial: s.volume,
+                        onDone: (v) => controller.setLocalAudio(volume: v),
+                      ),
+                    ),
+                    const Icon(Icons.volume_up),
+                  ]),
+                const Divider(),
+              ],
               Text('Range', style: textTheme.titleMedium),
               const SizedBox(height: 8),
               SegmentedButton<int>(
@@ -125,6 +151,24 @@ class SettingsSheet extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmLocalAudio(BuildContext context, bool enable) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(enable ? 'Turn on the radio\'s speaker & mic?' : 'Turn off the radio\'s speaker & mic?'),
+        content: Text(enable
+            ? 'Only do this if a mic (INMP441), amp (MAX98357A) and talk button are wired to the radio. '
+                'The radio restarts and this app reconnects.'
+            : 'The radio restarts and this app reconnects.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restart radio')),
+        ],
+      ),
+    );
+    if (ok == true) await controller.setLocalAudio(enabled: enable);
+  }
+
   Future<void> _editName(BuildContext context, String current) async {
     final text = TextEditingController(text: current);
     final name = await showDialog<String>(
@@ -180,5 +224,32 @@ class SettingsSheet extends StatelessWidget {
       if ((v - dbm).abs() < (best - dbm).abs()) best = v;
     }
     return best;
+  }
+}
+
+/// Volume slider that only sends to the radio when the finger lifts.
+class _VolumeSlider extends StatefulWidget {
+  final int initial;
+  final ValueChanged<int> onDone;
+  const _VolumeSlider({required this.initial, required this.onDone});
+
+  @override
+  State<_VolumeSlider> createState() => _VolumeSliderState();
+}
+
+class _VolumeSliderState extends State<_VolumeSlider> {
+  late double _value = widget.initial.toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Slider(
+      value: _value,
+      min: 0,
+      max: 100,
+      divisions: 20,
+      label: '${_value.round()}%',
+      onChanged: (v) => setState(() => _value = v),
+      onChangeEnd: (v) => widget.onDone(v.round()),
+    );
   }
 }

@@ -12,6 +12,7 @@ class MsgType {
   static const switchFirmware = 0x06; // u8: 1 Meshtastic, 2 MeshCore
   static const setKey = 0x07; // 32-byte AES-256 key, or empty = open channel
   static const setName = 0x08; // radio name, ASCII, up to 16 bytes
+  static const setLocalAudio = 0x09; // enabled u8, volume u8; changing enabled restarts the radio
 
   // board -> app
   static const boardAudio = 0x81;

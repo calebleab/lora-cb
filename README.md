@@ -45,6 +45,27 @@ Android app: `cd app && flutter build apk --release`, then install the APK.
 Turn on **Echo test** in the app (or PC app): your voice goes through the board's codec and back without
 transmitting. `python tools/v2_echo_test.py COMx` does this automatically over USB.
 
+## Standalone walkie-talkie (speaker + mic on the board)
+
+Wire a mic, amp and talk button to the Heltec and it works without a phone (firmware v4+). Turn it on in
+the app: Settings → *Speaker & mic on this radio* (the radio restarts). A phone can still connect.
+
+Parts: INMP441 I2S mic module, MAX98357A I2S amp module, 4–8 Ω speaker (1–3 W), momentary push button.
+
+| Heltec V4 pin | Goes to |
+|---|---|
+| GPIO47 (J2-13) | INMP441 **SCK** and MAX98357A **BCLK** |
+| GPIO48 (J2-14) | INMP441 **WS** and MAX98357A **LRC** |
+| GPIO33 (J2-12) | INMP441 **SD** |
+| GPIO6 (J3-17) | MAX98357A **DIN** |
+| GPIO4 (J3-15) | push button → other leg to **GND** |
+| 3V3 (J3-2/3) | INMP441 **VDD**, MAX98357A **VIN** |
+| GND | INMP441 **GND** and **L/R**, MAX98357A **GND** |
+
+MAX98357A **SD** and **GAIN** can stay unconnected (mono mix, 9 dB). Speaker to the amp's + / − terminals.
+These pins are free on V4.2 and V4.3 (GPIO5 is avoided: the V4.3 RF front end uses it). Hold the button to
+talk; incoming voice plays on the speaker, with volume set in the app.
+
 ## 3-in-1 board (LoRa CB + Meshtastic + MeshCore)
 
 LoRa CB lives in the `factory` partition and acts as the launcher; Meshtastic and MeshCore live in

@@ -9,6 +9,7 @@
 #include "crypto.h"
 #include "host_link.h"
 #include "launcher.h"
+#include "local_audio.h"
 #include "mulaw.h"
 #include "protocol.h"
 #include "radio.h"
@@ -115,6 +116,7 @@ void endReceive() {
   rxActive = false;
   live.state = txActive ? RadioState::Transmitting : RadioState::Idle;
   hostlink::send(proto::BOARD_RX_END, nullptr, 0);
+  localaudio::endOfTransmission();
 }
 
 // Decodes codec2 frames and streams them to the host as mu-law.
@@ -123,6 +125,7 @@ void playFrames(const Codec &c, const uint8_t *frames, uint8_t count) {
   uint8_t ulaw[HOST_AUDIO_CHUNK];
   for (uint8_t f = 0; f < count; f++) {
     codec2_decode(c.dec, speech, frames + f * c.bytesPerFrame);
+    localaudio::play(speech, c.samplesPerFrame); // board speaker, if fitted
     for (int off = 0; off < c.samplesPerFrame; off += HOST_AUDIO_CHUNK) {
       size_t n = min((int)HOST_AUDIO_CHUNK, c.samplesPerFrame - off);
       for (size_t i = 0; i < n; i++) ulaw[i] = mulawEncode(speech[off + i]);
@@ -261,6 +264,7 @@ void encodeFrame() {
 void pttDown() {
   if (txActive) return;
   endReceive();
+  localaudio::flush(); // stop playing whoever we were hearing
   txActive = true;
   txCodec = RANGE_PRESETS[settings::get().preset].codec;
   txStartPending = true;
@@ -334,6 +338,17 @@ void onHostFrame(uint8_t type, const uint8_t *payload, size_t len, void *) {
       sendStatus();
       break;
     }
+    case proto::HOST_SET_LOCAL_AUDIO:
+      if (len >= 2) {
+        bool restartNeeded = settings::setLocalAudio(payload[0] != 0, payload[1]);
+        sendStatus();
+        if (restartNeeded) {
+          if (txActive) pttUp();
+          vTaskDelay(pdMS_TO_TICKS(400)); // let the status reach the app
+          esp_restart();                  // I2S + its RAM are set up at boot
+        }
+      }
+      break;
     case proto::HOST_GET_STATUS: sendStatus(); break;
     case proto::HOST_SWITCH_FIRMWARE:
       if (len >= 1) {
@@ -347,6 +362,7 @@ void onHostFrame(uint8_t type, const uint8_t *payload, size_t len, void *) {
 
 proto::Parser bleParser(onHostFrame, nullptr);
 proto::Parser usbParser(onHostFrame, nullptr);
+proto::Parser localParser(onHostFrame, nullptr); // board mic + PTT button
 
 void drainInbox(StreamBufferHandle_t inbox, proto::Parser &parser, TickType_t wait) {
   uint8_t buf[256];
@@ -382,6 +398,7 @@ void voiceTask(void *) {
   for (;;) {
     drainInbox(hostlink::bleInbox(), bleParser, pdMS_TO_TICKS(2));
     drainInbox(hostlink::usbInbox(), usbParser, 0);
+    if (StreamBufferHandle_t local = localaudio::inbox()) drainInbox(local, localParser, 0);
     while (xQueueReceive(radio::received(), &pkt, 0) == pdTRUE) {
       handleAirPacket(pkt.data, pkt.len, pkt.rssi, pkt.snrX4);
     }
@@ -433,7 +450,10 @@ size_t buildStatus(uint8_t *out) {
   out[i++] = name.len; // 22: radio name length, then the name
   memcpy(out + i, name.text, name.len);
   i += name.len;
-  return i; // <= 23 + RADIO_NAME_MAX <= STATUS_MAX
+  settings::LocalAudio audio = settings::getLocalAudio();
+  out[i++] = (audio.enabled ? 0x01 : 0) | (localaudio::running() ? 0x02 : 0); // speaker/mic: wanted, running
+  out[i++] = audio.volume;                                                    // speaker volume %
+  return i; // <= 25 + RADIO_NAME_MAX <= STATUS_MAX
 }
 
 bool nameFor(uint16_t id, char *out) {

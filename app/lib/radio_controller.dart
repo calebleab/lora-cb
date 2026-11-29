@@ -377,6 +377,16 @@ class RadioController extends ChangeNotifier {
     await _send(MsgType.setName, cleanRadioName(name).codeUnits);
   }
 
+  /// Turns the board's own speaker + mic on/off (the radio restarts) or changes its volume.
+  Future<void> setLocalAudio({bool? enabled, int? volume}) async {
+    final s = status;
+    if (s == null) return;
+    await _send(MsgType.setLocalAudio, [
+      (enabled ?? s.localAudioEnabled) ? 1 : 0,
+      (volume ?? s.volume).clamp(0, 100),
+    ]);
+  }
+
   Future<void> setChannel(int channel) => applyConfig(channel: channel);
 
   Future<void> setSubchannel(int subchannel) => applyConfig(subchannel: subchannel);
